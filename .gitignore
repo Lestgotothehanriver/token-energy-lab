@@ -1,0 +1,8 @@
+.venv/
+.local/
+__pycache__/
+*.aux
+*.out
+*.log
+*.pt
+*.gz

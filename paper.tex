@@ -1,0 +1,182 @@
+% Compile with Tectonic or run pdflatex twice from the repository root.
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[margin=19mm,top=18mm,bottom=20mm,footskip=10mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,booktabs,graphicx}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={When does microbatching save energy?}}
+\setlength{\columnsep}{6.5mm}
+\setlength{\parindent}{1em}
+\setlength{\intextsep}{9pt}
+\setlength{\textfloatsep}{9pt}
+\setlength{\emergencystretch}{1.5em}
+\captionsetup{skip=4pt,hypcap=false}
+\titleformat{\section}{\large\bfseries}{\thesection}{.55em}{}
+\titleformat{\subsection}{\normalsize\itshape}{\thesubsection}{.55em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+\newcommand{\plot}[2]{\par\medskip\noindent\begin{minipage}{\linewidth}
+\centering\includegraphics[width=.95\linewidth]{figures/#1.pdf}
+\captionof{figure}{#2}\end{minipage}\par}
+\raggedbottom
+\begin{document}
+\twocolumn[{
+\begin{center}
+{\fontsize{19}{22}\selectfont\bfseries When does microbatching save energy?\\[3pt]
+A controlled study of Transformer training\par}
+% AUTHORLINE
+\end{center}
+\begin{minipage}{\textwidth}\small
+\textbf{Abstract.}
+How much does an energy counter add to a memory-aware training rule?
+We hold the effective batch at 32 sequences and vary the number processed together and the fraction of blocks recomputed during backpropagation.
+A table fitted to synthetic inputs selects configurations for an 81.1M-parameter decoder trained on packed bilingual text.
+Across 25 length--budget pairs on an RTX 3080 Laptop GPU, the policy used 37.5\% less energy per token than the best single calibration setting feasible everywhere.
+The difference fell to 2.4\% against the largest feasible microbatch, with a paired interval spanning zero.
+A separate comparison with time-based selection shows that the ranking depends on the test mix.
+\end{minipage}
+\vspace{10pt}
+}]
+\section{Introduction}
+A memory error gives an immediate reason to split a training batch. It offers little guidance on when to stop splitting. At a length of 128 tokens, training one sequence at a time cost 16.44\,mJ per token on our test system. Processing 32 together cost 2.77\,mJ per token for the same number of optimizer updates. At longer lengths the latter configuration can fail outright.
+
+This study asks two separate questions. How much energy can be saved by adapting a fixed schedule to the workload? Once that flexibility is available, does explicitly measuring energy improve the choice? We test the second question by giving competing rules access to the same memory estimates and varying how they rank feasible configurations.
+
+\section{Background and motivation}
+Gradient accumulation sums the contributions of smaller forward and backward passes before applying one update. With equal partitions and a mean loss, the contribution of each partition has weight $m/32$, where $m$ is its sequence count. A smaller $m$ increases the number of dispatches. Recomputing activations frees space for larger partitions at the cost of additional work \cite{chen,checkmate}.
+
+Zeus explores training energy through batch size and power limits \cite{zeus}. Hagemann et al.\ study microbatches and checkpointing in distributed layouts \cite{layout}. Here the optimizer batch and device settings stay fixed. The contribution is a single-device comparison that isolates the choice of baseline and tests whether the ranking transfers to unseen input shapes.
+\subsection{Why measure both time and power?}
+For a fixed token count, a shorter run can consume more energy if its average power increases enough. Suppose a schedule reduces time by 10\%. Its energy falls only if power rises by less than $1/0.9-1$, or 11.1\%. This motivates a time-only control and a second test on lengths excluded from profiling.
+\newpage
+\section{Experimental setup}
+\subsection{Model and inputs}
+A decoder with 10 pre-normalized blocks uses width 768, 12 causal attention heads, a 3,072-unit GELU sublayer, learned positions and a tied 12,288-entry embedding. Its 81,103,872 parameters start from the same seed in every trial. Dropout is absent. BF16 autocast uses FP32 parameters and fused AdamW at $10^{-4}$ with weight decay 0.01.
+
+We cross $m\in\{1,2,4,8,16,32\}$ with three activation policies. Off saves intermediates, half checkpoints alternating blocks and all checkpoints every block using non-reentrant PyTorch calls \cite{torch}. No mode changes the loss or optimizer frequency.
+
+Calibration uses uniform random IDs at lengths 128, 256, 512 and 1,024. Validation adds 384 and packs English and German Multi30K captions \cite{multi} with language markers into a next-token stream. Every target is scored. This tests training cost on real text without evaluating translation quality.
+
+\subsection{Measurement window}
+Windows WDDM, driver 555.97 and PyTorch 2.5.1 with CUDA 12.1 ran on one 8\,GiB GPU. The PyTorch allocator ceiling was 7\,GiB. After at least 20\,s of session warm-up, each trial ran one untimed update to initialize optimizer state. We reset peak statistics and timed $K=\lceil1024/L\rceil$ further updates of length $L$, synchronizing after each. Thus $N=32LK$ targets contribute per observation. CUDA events accompany wall time $t$. NVML cumulative readings $C$ in mJ \cite{nvml} give
+\begin{equation}
+ e=\frac{C_{\rm end}-C_{\rm start}}{N}
+   =\frac{1000\,\bar P\,t}{N}.
+\end{equation}
+Here $\bar P$ is average GPU power in watts and $t$ is in seconds. Timed windows include host dispatch and exclude warm-up and checks. Short windows remain sensitive to counter update timing.
+
+We shuffled configurations within each of five rounds per phase. All 50 failed attempts among 810 trials came from five shapes per phase. Without checkpointing, $(L,m)=(512,32)$ and $(1024,16)$ failed. At $(1024,32)$ every mode failed. All failures are retained.
+\newpage
+\section{Scheduling and evaluation}
+For each shape $x=(L,m,c)$ with five successful calibration runs, store mean energy $\hat e_x$, mean time and maximum peak allocation $\hat M_x$. The scheduler returns the partition size, $32/m$ accumulation steps and checkpoint policy $c$ from
+\begin{equation}
+ \underset{m,c}{\arg\min}\ \hat e_{L,m,c}
+ \quad\text{subject to}\quad
+ \hat M_{L,m,c}\le b,\quad m\mid32 .
+\end{equation}
+For an intermediate length, require both neighboring lengths to fit the calibration table. Interpolate energy and time linearly and use the longer neighbor's peak as a conservative estimate. This may omit configurations that actually fit. We do not extrapolate.
+
+Budgets $b$ of 2, 3, 4, 5 and 8\,GiB filter observed tensor allocations after measurement. The last means unrestricted within the tested allocator ceiling. A budget does not bound reserved memory or external allocations. We check each selected peak against its budget on validation.
+
+\plot{choices}{Calibrated choices. Numbers give $m$. H and A mark half and full checkpointing. An unmarked cell saves activations. At 384 tokens the rule uses neighboring lengths only.}
+
+\subsection{Comparisons}
+A uses one sequence without recomputation. B maximizes feasible $m$ and breaks ties by estimated energy. C minimizes mean calibration energy across lengths among settings feasible everywhere. It uses four sequences and full recomputation. P denotes the proposed lookup. All choices depend only on synthetic calibration measurements.
+
+For example, at length 512 with 4\,GiB available, B chooses 32 sequences and recomputes every block. P uses eight without checkpointing. The comparison asks whether avoiding three extra microbatch backward calls offsets the work of rematerializing activations.
+\newpage
+\section{Results and discussion}
+\subsection{Where splitting becomes expensive}
+\plot{microbatch}{Mean validation energy with checkpointing off. Curves stop at the last feasible microbatch. Each point averages five measurements.}
+\plot{length}{The same measurements grouped by sequence length. With one sequence per pass, the short inputs incur the greatest cost per target.}
+
+At $L=128$, increasing $m$ from 1 to 8 reduced energy per target by 79.2\%. A further fourfold increase in $m$ saved 18.9\% relative to $m=8$. At $L=512$, the first change saved only 23.2\%. More tokens per pass can amortize dispatch and parameter handling. These measurements cannot assign the savings to specific kernels or memory transactions.
+
+\subsection{Workload accounting}
+Each policy processes one trial per cell and round, or 4,198,400 targets in total. Repeated choices reuse the same observation. Savings against rule $r$ are $100(1-\sum J_P/\sum J_r)$ for identical target counts. This weights lengths by scored tokens. The 384-token case contributes 36,864 targets per trial and each other length 32,768. We form descriptive 95\% Student intervals on five paired round percentages, with four degrees of freedom. Cells sharing measurements are not independent replicates.
+\newpage
+\subsection{Allocation and recomputation}
+\plot{frontier}{At length 512, the dashed staircase traces the lowest observed mean energy attainable at each mean allocation. It is descriptive and plays no role in selection.}
+\plot{checkpoint}{Full recomputation relative to saving activations at $m=8$. Peak allocation falls at every length. The energy effect changes sign across the sweep.}
+
+At 1,024 tokens and $m=8$, full recomputation reduced mean allocation from 4,784 to 2,714\,MiB but increased energy from 2.86 to 3.22\,mJ per token. In contrast, under a 2\,GiB budget at the same length, half recomputation allowed P to double the partition from one to two sequences. The benefit depends on the additional work that the freed space permits.
+
+\subsection{Sensitivity to power state}
+The first experiment spanned a power-state change and a restart. Mean end temperatures by validation round ranged from 70.8 to 78.4$^\circ$C. Within-configuration relative deviations in temperature and energy correlated at $-0.70$. A lower power state can lengthen a run while cooling the GPU. Boundary samples cannot exclude transient throttling or identify a causal temperature effect.
+\newpage
+\subsection{How much does the baseline matter?}
+\plot{policies}{Pooled validation energy. A fixed schedule optimized for the tightest workload leaves capacity unused in easier cells.}
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+Rule & Targets/s & Peak (MiB) & Saving vs.\ rule\\\midrule
+A & 9,459 & 1,859 & 62.0\%\\
+B & 24,441 & 6,134 & 2.4\%\\
+C & 13,853 & 1,999 & 37.5\%\\
+P & 25,026 & 4,784 & ---\\\bottomrule
+\end{tabular}
+\captionof{table}{Main replay. Peak is the largest allocation across selected trials. Savings compare P with each row.}
+\end{center}
+Against C, P cut total time by 44.6\% but more than doubled peak allocation. Giving the fixed rule a different setting for each budget reduced the energy gap to 16.6\%. Against B the mean of cell savings was only 1.1\%, and pooled savings at the uncalibrated length 384 were 0.4\%. Ranking by the last three calibration rounds reduced the pooled advantage over B to 0.2\%.
+
+\subsection{Cost of selection}
+Calibration required 1,135\,s of trial time and at least 55.5\,kJ in timed windows. A cached lookup took about 7\,$\mu$s. Charging all calibration energy to P gives an illustrative break-even count of $55{,}466/(0.005032-0.003143)$, or 29 million targets against C on the main mix. This comparison ignores shared profiling costs and warm-up. It assumes the observed rates persist.
+
+\subsection{Numerical checks}
+All successful trials had finite timed losses, finite nonzero final gradient norms and a verified optimizer step count. Across 85 first-batch comparisons with A the minimum gradient cosine was 0.999997 and maximum relative $\ell_2$ error was 0.234\%. Mixed precision does not guarantee identical training trajectories.
+\newpage
+\subsection{A separate test of the ranking rule}
+We froze the synthetic table and added two controls. D chooses the largest feasible partition without checkpointing. T minimizes estimated milliseconds per update. For each round we shuffled the union of their choices and those of A, B, C and P. Each distinct configuration ran once per round. This avoids attributing measurement noise to two identical decisions.
+
+The second panel crosses lengths 192 and 768 with budgets 2.5, 3.5, 4.5 and 5.5\,GiB. Neither length appeared in calibration or the original validation sweep. All eight pairs require interpolation. Budgets are thresholds rather than learned inputs. Both panels reuse the same caption stream.
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}\toprule
+Selection rule & Original 25 & New 8\\\midrule
+A\quad Single sequence & 8.033 & 7.216\\
+B\quad Largest feasible & 3.897 & 3.536\\
+C\quad Common fixed & 4.580 & 4.930\\
+D\quad Largest without replay & 3.821 & 3.551\\
+T\quad Minimum time & 3.493 & 3.734\\
+P\quad Minimum energy & 3.545 & 3.326\\\bottomrule
+\end{tabular}
+\captionof{table}{Additional measurements in mJ per token. Each column pools three complete randomized rounds.}
+\end{center}
+
+Power conditions changed again. A battery guard halted the run after 241 of 315 planned trials. The 52 observations from the incomplete fourth round are archived and excluded from paired estimates. These additional results are exploratory.
+
+P and T chose the same configuration in 20 of the original 25 cells. P used 1.5\% more energy than T on this panel and 10.9\% less on the new pairs. Against B, P saved 9.0\% and 5.9\% respectively, but both three-round intervals include zero. The sensitivity to the test mix argues against treating the energy table as a universal improvement.
+
+\subsection{Power-state diagnostic}
+In the main validation sweep, 56 of 425 successful runs ended with the NVML software thermal slowdown bit set. For 39 configurations observed with the bit consistently set or clear at both boundaries in different runs, we compared within-shape means. The median flagged-to-clear ratios were 0.47 for watts, 4.19 for time and 1.88 for energy per target. This post hoc association illustrates how a low-power run can use more energy.
+\newpage
+\section{Limitations}
+Only one laptop, one model size and one effective batch were tested. Results describe short training windows. Power is device-wide and excludes the host. The recorded memory peaks describe allocator occupancy. We did not measure DRAM bytes, SM occupancy or end-to-end convergence. Repeated text, shared profiles and thermal history limit the scope of the intervals.
+
+\section{Conclusion}
+Adapting the partition to the workload saved energy relative to one common setting. The evidence for an extra benefit from energy profiling over simpler adaptive choices is weak. Replication at controlled power on a second device is the next test.
+
+\medskip\noindent\textbf{Reproducibility.}
+The code, raw observations, failed attempts and replay tables are available at
+\href{https://github.com/Lestgotothehanriver/token-energy-lab}{\texttt{Lestgotothehanriver/token-energy-lab} on GitHub}.
+
+\medskip\noindent\textbf{Disclosure.}
+OpenAI Codex assisted with experiment design, implementation, execution, analysis and preparation of this manuscript.
+
+\begingroup\footnotesize\raggedright
+\begin{thebibliography}{9}
+\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
+\bibitem{chen} T. Chen et al., \href{https://arxiv.org/abs/1604.06174}{Training Deep Nets with Sublinear Memory Cost}, arXiv:1604.06174, 2016.
+\bibitem{checkmate} P. Jain et al., \href{https://arxiv.org/abs/1910.02653}{Checkmate: Breaking the Memory Wall with Optimal Tensor Rematerialization}, arXiv:1910.02653, 2019.
+\bibitem{zeus} J. You, J.-W. Chung and M. Chowdhury, \href{https://arxiv.org/abs/2208.06102}{Zeus: Understanding and Optimizing GPU Energy Consumption of DNN Training}, arXiv:2208.06102, 2022.
+\bibitem{layout} J. Hagemann et al., \href{https://arxiv.org/abs/2311.05610}{Efficient Parallelization Layouts for Large-Scale Distributed Model Training}, arXiv:2311.05610, 2023.
+\bibitem{torch} PyTorch 2.5, \href{https://docs.pytorch.org/docs/2.5/checkpoint.html}{Activation checkpointing}.
+\bibitem{multi} D. Elliott et al., \href{https://aclanthology.org/W16-3210/}{Multi30K: Multilingual English-German Image Descriptions}, Workshop on Vision and Language, 2016.
+\bibitem{nvml} NVIDIA, \href{https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlDeviceQueries.html}{NVML API Reference, Device Queries}, \texttt{nvmlDeviceGetTotalEnergyConsumption}.
+\end{thebibliography}
+\endgroup
+\end{document}
+
+
+
