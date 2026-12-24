@@ -1,0 +1,13 @@
+{
+  "vram_MiB": 8191,
+  "python": "3.12.4",
+  "gpu": "NVIDIA GeForce RTX 3080 Laptop GPU",
+  "torch": "2.5.1+cu121",
+  "cuda": "12.1",
+  "driver": "555.97",
+  "system": "Windows",
+  "protocol": "replication",
+  "order_seed": 3090,
+  "parameters": 81103872,
+  "steps_numerator": 8192
+}

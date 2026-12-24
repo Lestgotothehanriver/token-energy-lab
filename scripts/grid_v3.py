@@ -74,9 +74,25 @@ def main():
             alloc=cu.max_memory_allocated()/2**20,reserved=cu.max_memory_reserved()/2**20,temp0=s[0],temp1=f[0],mhz0=s[1],mhz1=f[1],util0=s[2],util1=f[2],mask=mask,throttle0=s[-1],throttle1=f[-1],power_cap=int(bool(mask&4)),thermal=int(bool(mask&32)),start_mJ=e0,end_mJ=e1,loss=float(losses[-1]),samples=[[q[0]-t,*q[1:]] for q in log])
     keys=list(design())
     if platform.system()=='Windows': ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
-    if not all((out/f'{i:03}.json').exists() for i in range(len(keys))):
+    def ready():
+        if platform.system()!='Windows': return True
+        buf=ctypes.create_string_buffer(12)
+        if not ctypes.windll.kernel32.GetSystemPowerStatus(buf):raise RuntimeError('No power status')
+        ac,flags,charge=buf.raw[:3]
+        return ac==1 and (charge==255 or charge>25) and not (flags&6)
+    def wait_charge():
+        while True:
+            buf=ctypes.create_string_buffer(12)
+            if not ctypes.windll.kernel32.GetSystemPowerStatus(buf): raise RuntimeError('No power status')
+            if ready() and buf.raw[2]>=75: break
+            print('Charging',time.time(),buf.raw[2],flush=True)
+            time.sleep(60)
+    def warm():
         end=time.monotonic()+60
         while time.monotonic()<end: trial('cal',0,512,8,'off')
+    if not all((out/f'{i:03}.json').exists() for i in range(len(keys))):
+        if not ready(): wait_charge()
+        warm()
     rows=[]
     for i,key in enumerate(keys):
         path=out/f'{i:03}.json'
@@ -86,9 +102,12 @@ def main():
             assert all(old[k]==v for k,v in row.items())
             row=old
         else:
-            if platform.system()=='Windows':
-                buf=ctypes.create_string_buffer(12)
-                if ctypes.windll.kernel32.GetSystemPowerStatus(buf) and buf.raw[0]==0: raise SystemExit('AC disconnected')
+            if not ready():
+                wait_charge()
+                warm()
+            buf=ctypes.create_string_buffer(12)
+            if platform.system()=='Windows' and ctypes.windll.kernel32.GetSystemPowerStatus(buf):
+                row.update(ac=buf.raw[0],charge=buf.raw[2])
             row['start_s']=time.time()
             try: row.update(trial(*key))
             except torch.cuda.OutOfMemoryError: row.update(status='oom',samples=[])
