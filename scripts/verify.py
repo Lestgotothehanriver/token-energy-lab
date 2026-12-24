@@ -12,9 +12,9 @@ def rows(name):
 
 def check():
     policy = Policy(read())
-    for src, count in [('raw',810),('confirm',241)]:
+    for src, count in [('raw',810),('confirm',315)]:
         trials = rows(src)
-        assert len(trials)==count or (src=='confirm' and len(trials)==315)
+        assert len(trials)==count
         rounds = 5 if src=='raw' else len(trials)//63
         index = {}
         for r in trials:
@@ -64,3 +64,4 @@ def check():
 
 if __name__=='__main__':
     check()
+

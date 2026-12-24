@@ -36,7 +36,7 @@ We hold the effective batch at 32 sequences and vary the number processed togeth
 A table fitted to synthetic inputs selects configurations for an 81.1M-parameter decoder trained on packed bilingual text.
 Across 25 length--budget pairs on an RTX 3080 Laptop GPU, the policy used 37.5\% less energy per token than the best single calibration setting feasible everywhere.
 The difference fell to 2.4\% against the largest feasible microbatch, with a paired interval spanning zero.
-A separate comparison with time-based selection shows that the ranking depends on the test mix.
+Pooling a repeat with the original sweep gave 32.75\% savings over the common setting. Time-based selection remained competitive.
 \end{minipage}
 \vspace{10pt}
 }]
@@ -119,6 +119,8 @@ P & 25,026 & 4,784 & ---\\\bottomrule
 \end{tabular}
 \captionof{table}{Main replay. Peak is the largest allocation across selected trials. Savings compare P with each row.}
 \end{center}
+The paired intervals for A, B and C were $[57.79,66.07]$, $[-1.44,6.09]$ and $[27.76,45.45]$ percent. These intervals describe run variability on one device.
+
 Against C, P cut total time by 44.6\% but more than doubled peak allocation. Giving the fixed rule a different setting for each budget reduced the energy gap to 16.6\%. Against B the mean of cell savings was only 1.1\%, and pooled savings at the uncalibrated length 384 were 0.4\%. Ranking by the last three calibration rounds reduced the pooled advantage over B to 0.2\%.
 
 \subsection{Cost of selection}
@@ -134,22 +136,22 @@ The second panel crosses lengths 192 and 768 with budgets 2.5, 3.5, 4.5 and 5.5\
 \begin{center}\small
 \begin{tabular}{@{}lrr@{}}\toprule
 Selection rule & Original 25 & New 8\\\midrule
-A\quad Single sequence & 8.033 & 7.216\\
-B\quad Largest feasible & 3.897 & 3.536\\
-C\quad Common fixed & 4.580 & 4.930\\
-D\quad Largest without replay & 3.821 & 3.551\\
-T\quad Minimum time & 3.493 & 3.734\\
-P\quad Minimum energy & 3.545 & 3.326\\\bottomrule
+A\quad Single sequence & 8.385 & 7.703\\
+B\quad Largest feasible & 3.732 & 3.345\\
+C\quad Common fixed & 4.692 & 4.887\\
+D\quad Largest without replay & 3.595 & 3.330\\
+T\quad Minimum time & 3.371 & 3.464\\
+P\quad Minimum energy & 3.396 & 3.247\\\bottomrule
 \end{tabular}
-\captionof{table}{Additional measurements in mJ per token. Each column pools three complete randomized rounds.}
+\captionof{table}{Additional measurements in mJ per token. Each column pools five complete randomized rounds.}
 \end{center}
 
-Power conditions changed again. A battery guard halted the run after 241 of 315 planned trials. The 52 observations from the incomplete fourth round are archived and excluded from paired estimates. These additional results are exploratory.
+We paused after 241 trials to recharge and completed the remaining 74 after restarting. P and T agreed in 20 of the original 25 cells. Relative to T, P used 0.73\% more energy on the original panel and 6.29\% less on the new pairs. Both paired intervals include zero. Relative to B, P saved 9.02\% on the original panel (round interval 3.88 to 13.39\%) and 2.95\% on new pairs ($-6.55$ to $13.08$\%).
 
-P and T chose the same configuration in 20 of the original 25 cells. P used 1.5\% more energy than T on this panel and 10.9\% less on the new pairs. Against B, P saved 9.0\% and 5.9\% respectively, but both three-round intervals include zero. The sensitivity to the test mix argues against treating the energy table as a universal improvement.
+On the original panel, savings against C were 37.54\% in the main sweep and 27.62\% in the repeat. Pooling the same 25 cells across both experiments gives 8,396,800 targets per rule and 27.45 versus 40.83\,kJ, a 32.75\% reduction. The new pairs are excluded from this descriptive total.
 
 \subsection{Power-state diagnostic}
-In the main validation sweep, 56 of 425 successful runs ended with the NVML software thermal slowdown bit set. For 39 configurations observed with the bit consistently set or clear at both boundaries in different runs, we compared within-shape means. The median flagged-to-clear ratios were 0.47 for watts, 4.19 for time and 1.88 for energy per target. This post hoc association illustrates how a low-power run can use more energy.
+In the main validation sweep, 56 of 425 successful runs ended with the NVML software thermal slowdown bit set. For 39 configurations observed with the bit consistently set or clear at both boundaries in different runs, we compared within-shape means. The median flagged-to-clear ratios were 0.47 for watts, 4.19 for time and 1.88 for energy per target. Across 62 matched configurations in the additional run the median energy ratio was 1.32. These associations are descriptive.
 \newpage
 \section{Limitations}
 Only one laptop, one model size and one effective batch were tested. Results describe short training windows. Power is device-wide and excludes the host. The recorded memory peaks describe allocator occupancy. We did not measure DRAM bytes, SM occupancy or end-to-end convergence. Repeated text, shared profiles and thermal history limit the scope of the intervals.

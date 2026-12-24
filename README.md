@@ -36,7 +36,7 @@ The arguments are length, MiB and effective batch. The returned tuple `(8, 4, 'o
 
 ## Check the evidence
 
-The [main sweep](data/summary.csv) contains 760 successful trials and 50 OOM attempts across calibration and validation. [Round-level replay](data/replay.csv) reuses measured rows for identical choices. The [additional experiment](data/confirm.csv) includes two more rules and eight previously unseen length–budget pairs. A low-battery stop left 241 of 315 trials recorded. Only three complete rounds enter the exploratory comparisons. The laptop changed power states during both experiments. See the [measurement notes](data/README.md) and [state diagnostics](data/states.csv).
+The [main sweep](data/summary.csv) contains 760 successful trials and 50 OOM attempts across calibration and validation. [Round-level replay](data/replay.csv) reuses measured rows for identical choices. The [additional experiment](data/confirm.csv) includes two more rules and eight previously unseen length–budget pairs. After a charging pause at trial 241, all 315 trials were completed. Across both five-round runs of the same 25 cells, [pooled savings](data/pooled.csv) were 32.75% against C and 5.93% against B. In the repeat, minimizing time alone used 0.73% less energy than P on these cells. The laptop changed power states during both experiments. See the [measurement notes](data/README.md) and [state diagnostics](data/states.csv).
 
 ```sh
 python -m scripts.analyze
@@ -49,3 +49,4 @@ python -m scripts.verify
 ## Build the paper
 
 Install `requirements-figures.txt`, run `python -m scripts.figures` and compile `paper.tex` twice with pdfLaTeX. Both PDF and SVG plots are included. The GPU experiment uses a separate [dependency list](requirements.txt).
+

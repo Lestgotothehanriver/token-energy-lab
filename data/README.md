@@ -39,6 +39,7 @@ Use a dedicated NVIDIA GPU with BF16 and a working NVML energy counter. Use devi
 
 ## Additional run and power state
 
-The additional run stopped after 241 attempts when the battery guard tripped. There are three complete rounds of 63 configurations and 52 further observations. Only complete rounds enter the two additional replays and their t intervals use two degrees of freedom. All rows are retained for the descriptive state comparison. D maximizes m with recomputation disabled. T minimizes calibrated update time. Run python -m scripts.state to compare per-shape means for trials with bit 32 set at both endpoints versus clear at both. A bitmask describes a driver signal and does not identify its physical cause.
+The additional run paused after 241 attempts when the battery guard tripped. The last 74 trials completed after charging. Both replays use all five rounds. pooled.csv combines the main and repeat panels at the same 25 cells and excludes the eight transfer cells. All rows are retained for the descriptive state comparison. D maximizes m with recomputation disabled. T minimizes calibrated update time. Run python -m scripts.state to compare per-shape means for trials with bit 32 set at both endpoints versus clear at both. A bitmask describes a driver signal and does not identify its physical cause.
 
-Measurements used Python 3.12.4, torch 2.5.1+cu121, nvidia-ml-py 13.620.70, NumPy 1.26.4 and SymPy 1.14.0. The dependency list pins the PyTorch-declared SymPy 1.13.1 to avoid a resolver conflict. The training code uses eager execution.
+Measurements used Python 3.12.4, torch 2.5.1+cu121, nvidia-ml-py 13.620.70, NumPy 1.26.4 and SymPy 1.14.0 through the first 241 additional trials, then 1.13.1 for the remaining 74. The dependency list pins the PyTorch-declared SymPy 1.13.1 to avoid a resolver conflict. The training code uses eager execution.
+

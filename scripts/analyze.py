@@ -105,3 +105,25 @@ if __name__ == '__main__':
     main('--confirm' in sys.argv)
     if '--confirm' in sys.argv:
         main(True, True)
+        pooled = []
+        for path in ('data/replay.csv','data/confirm_replay.csv'):
+            with open(path) as f:
+                pooled.extend(csv.DictReader(f))
+        def total(rule, field):
+            return sum(float(r[field]) for r in pooled if r['rule']==rule)
+        combined = []
+        def energy_in_cell(rule,l,b):
+            return sum(float(r['joules']) for r in pooled if r['rule']==rule and
+                       int(r['length'])==l and int(r['budget'])==b)
+        for rule in 'ABCP':
+            rows = [r for r in pooled if r['rule']==rule]
+            tokens = int(total(rule,'tokens'))
+            j = total(rule,'joules')
+            t = sum(float(r['ms_step'])*int(r['steps']) for r in rows)/1000
+            assert len(rows)==250 and tokens==int(total('P','tokens'))
+            effects = [100*(1-energy_in_cell('P',l,b)/energy_in_cell(rule,l,b)) for l,b in GRID]
+            combined.append(dict(rule=rule,tokens=tokens,joules=j,mj_token=j*1000/tokens,
+                                 saving=100*(1-total('P','joules')/j),seconds=t,tps=tokens/t,
+                                 cell_mean=st.mean(effects),best=max(effects),
+                                 best_cells=str([c for c,v in zip(GRID,effects) if v==max(effects)])))
+        save('pooled',combined)
