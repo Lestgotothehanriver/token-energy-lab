@@ -1,5 +1,13 @@
 # When Does Microbatching Save Energy?
 
+## Model scale and transfer (v4)
+
+[12-page paper](paper_v4.pdf) · [Complete results](final_results_v4.zip) · [TeX archive](arxiv-source-v4.zip) · [Korean report](experiment_report_v4_ko.md) · [Reproduction](reproduction_v4.md) · [Measurements](data/scale_v4)
+
+Across six decoder shapes, the mean saving from increasing microbatch size from one to eight was 31.02 percentage points larger at length 128 than at 512. On two new models, a frozen rule saved 8.54% against fixed eight but consumed 3.28% more energy than fixed sixteen. In a paired follow-up, two decoders within 0.16% in parameter count differed by 44–48% in kernel count. All experiments used one RTX 3080 Laptop GPU.
+
+The v4 extension comprises 512 scheduled trials, 504 successful windows and eight allocation failures. Five additional partial-block records are preserved separately. No cross-device or convergence claim is made.
+
 ## Same-device follow-up
 
 [Paper v3](paper_v3.pdf) · [Source archive](arxiv-source-v3.zip) · [Korean report](experiment_report_ko.md) · [Reproduction](reproduction.md) · [Measurements](data/rtx3080)

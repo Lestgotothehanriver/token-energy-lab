@@ -1,0 +1,10 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3080 Laptop GPU",
+  "torch": "2.5.1+cu121",
+  "cuda": "12.1",
+  "driver": "555.97",
+  "python": "3.12.4",
+  "vram_bytes": 8589410304,
+  "allocator_fraction": 0.875,
+  "protocol_sha256": "5c970eaa48e665e90edff3c638ff2fea60b2d8c7b5dfa3ed0b0dd13a5df1cde1"
+}
