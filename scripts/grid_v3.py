@@ -81,6 +81,8 @@ def main():
         ac,flags,charge=buf.raw[:3]
         return ac==1 and (charge==255 or charge>25) and not (flags&6)
     def wait_charge():
+        import os
+        if os.getenv("GRID_SUPERVISED")=="1": raise SystemExit(75)
         while True:
             buf=ctypes.create_string_buffer(12)
             if not ctypes.windll.kernel32.GetSystemPowerStatus(buf): raise RuntimeError('No power status')

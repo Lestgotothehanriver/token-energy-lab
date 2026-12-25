@@ -1,0 +1,1 @@
+Initialize 15 b'CUPTI_ERROR_NOT_INITIALIZED'

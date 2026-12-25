@@ -20,22 +20,53 @@ def run(case):
         torch.cuda.synchronize()
         return loss
     step(0)
-    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU,torch.profiler.ProfilerActivity.CUDA]) as prof:
-        loss=step(1)
-    assert torch.isfinite(loss)
-    with tempfile.TemporaryDirectory() as d:
-        tmp=Path(d)/'trace.json'
-        prof.export_chrome_trace(str(tmp))
-        trace=json.loads(tmp.read_bytes().decode('utf8',errors='replace'))['traceEvents']
-    kernels=[e for e in trace if e.get('cat')=='kernel' and e.get('ph')=='X']
-    launches=[e for e in trace if e.get('cat')=='cuda_runtime' and e.get('name','').startswith('cudaLaunchKernel')]
-    print(case,len(kernels),len(launches))
-    if not kernels: raise RuntimeError('No GPU kernel activities returned')
-    with (root/(case+'.csv')).open('w',newline='',encoding='utf8') as f:
-        w=csv.writer(f);w.writerow(['name','relative_us','duration_us','stream'])
-        t0=min(e['ts'] for e in kernels)
-        for e in kernels:w.writerow([e['name'],e['ts']-t0,e['dur'],e['args'].get('stream')])
-    return dict(case=case,kernels=len(kernels),launch_calls=len(launches),kernel_sum_ms=sum(e['dur'] for e in kernels)/1000)
+    import ctypes as ct,struct
+    # CUDA 12.1 cupti_activity.h, CUpti_ActivityKernel9 prefix (64-bit Windows).
+    assert torch.version.cuda=='12.1' and ct.sizeof(ct.c_void_p)==8
+    lib=ct.WinDLL(str(Path(torch.__file__).parent/'lib/cupti64_2023.1.1.dll'))
+    vp,sz,u32=ct.c_void_p,ct.c_size_t,ct.c_uint32
+    ptr=ct.POINTER
+    buffers={};kernels=[];errors=[]
+    @ct.WINFUNCTYPE(None,ptr(vp),ptr(sz),ptr(sz))
+    def request(out,size,limit):
+        buf=ct.create_string_buffer(8*1024*1024)
+        addr=ct.addressof(buf)
+        buffers[addr]=buf
+        out[0]=addr;size[0]=len(buf);limit[0]=0
+    @ct.WINFUNCTYPE(None,vp,u32,vp,sz,sz)
+    def complete(ctx,stream,addr,size,valid):
+        try:
+            rec=vp()
+            while valid:
+                rc=lib.cuptiActivityGetNextRecord(vp(addr),sz(valid),ct.byref(rec))
+                if rc==12:break
+                if rc:raise RuntimeError(rc)
+                raw=ct.string_at(rec,96)
+                if struct.unpack_from('<I',raw)[0]!=10: continue
+                start,end=struct.unpack_from('<QQ',raw,16)
+                kernels.append((start,end,*struct.unpack_from('<7I',raw,48),struct.unpack_from('<I',raw,92)[0]))
+            dropped=sz()
+            rc=lib.cuptiActivityGetNumDroppedRecords(vp(ctx),u32(stream),ct.byref(dropped))
+            if rc or dropped.value:errors.append((rc,dropped.value))
+        except Exception as e:errors.append(str(e))
+        finally:buffers.pop(addr,None)
+    def check(rc):
+        if rc:raise RuntimeError('CUPTI status '+str(rc))
+    check(lib.cuptiActivityRegisterCallbacks(request,complete))
+    check(lib.cuptiActivityEnable(10))
+    loss=step(1)
+    check(lib.cuptiActivityFlushAll(0))
+    check(lib.cuptiActivityDisable(10))
+    check(lib.cuptiFinalize())
+    assert torch.isfinite(loss) and not errors and kernels,errors
+    kernels.sort()
+    assert all(0<a<b for a,b,*_ in kernels)
+    with (root/(case+'.csv')).open('w',newline='') as f:
+        w=csv.writer(f);w.writerow(['relative_ns','duration_ns','stream','grid_x','grid_y','grid_z','block_x','block_y','block_z','correlation'])
+        for a,b,*rest in kernels:w.writerow([a-kernels[0][0],b-a,*rest])
+    summary=dict(case=case,kernels=len(kernels),unique_correlations=len(set(k[-1] for k in kernels)),kernel_sum_ms=sum(b-a for a,b,*_ in kernels)/1e6,span_ms=(max(k[1] for k in kernels)-kernels[0][0])/1e6)
+    print(summary,flush=True)
+    return summary
 if __name__=='__main__':
     root.mkdir(exist_ok=True,parents=True)
     if len(sys.argv)>1:

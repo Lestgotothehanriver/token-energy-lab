@@ -72,6 +72,8 @@ def analyze():
         if not good:continue
         for k in ['mj_token','seconds','watts','tps','alloc','reserved','cuda_ms','temp1','mhz1','util1']:
             groups.append(dict(phase=phase,length=l,micro=m,mode=c,metric=k,**stats([float(r[k]) for r in good])))
+    for row in groups:
+        del row['positive'],row['sign_p']
     save('conditions',groups)
     policies={'frozen':Policy(read()),'refit':Policy(fresh)}
     replay=[];summary=[];by=defaultdict(list);choices=[]

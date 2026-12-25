@@ -1,4 +1,14 @@
-# When does microbatching save energy?
+# When Does Microbatching Save Energy?
+
+## Same-device follow-up
+
+[Paper v3](paper_v3.pdf) · [Source archive](arxiv-source-v3.zip) · [Korean report](experiment_report_ko.md) · [Reproduction](reproduction.md) · [Measurements](data/rtx3080)
+
+On an RTX 3080 Laptop GPU, 832 additional energy measurements succeeded and 50 hit allocation limits. In a 25-cell equal-work replay, refitted energy selection saved 32.03% against the best common fixed setting and 1.11% against the largest feasible microbatch without checkpointing. The latter paired interval includes zero. At 512 tokens and eight sequences per pass, full checkpointing cut peak allocation by 35.73% and increased aggregate energy by 15.01% in the balanced follow-up. Separate CUPTI activity traces cover seven configurations. DRAM and SM counters were inaccessible.
+
+The archive below describes earlier measurements. The new sessions remain separate.
+
+## Historical study
 
 At 128 tokens per sequence, a Transformer update cost 16.44 mJ per target with one sequence per pass and 2.77 mJ with 32. Both runs updated the same 81.1M parameters after 32 sequences. At 1,024 tokens, a pass with 32 sequences ran out of memory even with every block checkpointed.
 

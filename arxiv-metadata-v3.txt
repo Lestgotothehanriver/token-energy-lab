@@ -1,0 +1,9 @@
+When Does Microbatching Save Energy? A Controlled Study of Transformer Training
+
+Chiwoo Jeon (Ulsan National Institute of Science and Technology, UNIST)
+
+How much does energy measurement add to memory-aware microbatch selection? We fix the optimizer batch at 32 sequences for an 81.1M-parameter Transformer on one RTX 3080 Laptop GPU. A lookup calibrated on synthetic inputs saved 32.75% on packed bilingual text against the best common fixed setting in two historical replays. A new sweep yielded 32.03% after recalibration, but only 1.11% against the largest feasible microbatch without checkpointing. Relative to time-based selection, savings changed from -0.33% with archived profiles to 3.01% after refitting, while the energy-based rule itself changed by less than 0.04%. At 512 tokens and eight sequences per pass, a separate order-balanced experiment found that full checkpointing lowered peak allocation by 35.73% but increased energy in all six pairs, by 15.01% in aggregate. Kernel traces document fewer launches with larger microbatches. The main gain on this device came from adapting the schedule to the workload.
+
+Primary category: cs.PF (Performance)
+Comments: 9 pages, 14 figures, 7 tables. Measurements and code at https://github.com/Lestgotothehanriver/token-energy-lab/tree/research/rtx3080-v3
+License proposed in v2: arXiv.org perpetual, non-exclusive license. Author to confirm before submission.

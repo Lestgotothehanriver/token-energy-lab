@@ -1,0 +1,4 @@
+Initialize 0 b'CUPTI_SUCCESS'
+GetCounterAvailability 0 b'CUPTI_SUCCESS'
+GetCounterAvailability 35 b'CUPTI_ERROR_INSUFFICIENT_PRIVILEGES'
+DeInitialize 0 b'CUPTI_SUCCESS'
