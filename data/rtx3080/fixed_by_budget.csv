@@ -1,0 +1,11 @@
+fit,budget,micro,mode
+frozen,2048,4,all
+frozen,3072,8,all
+frozen,4096,8,half
+frozen,5120,8,off
+frozen,8192,8,off
+refit,2048,4,all
+refit,3072,8,all
+refit,4096,8,half
+refit,5120,8,off
+refit,8192,16,half

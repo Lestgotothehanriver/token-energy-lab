@@ -1,0 +1,9 @@
+When Does Microbatching Save Energy? A Controlled Study of Transformer Training
+
+Chiwoo Jeon (Ulsan National Institute of Science and Technology, UNIST)
+
+Does an energy-saving schedule transfer when the shape of a Transformer changes? We fix the optimizer batch at 32 sequences and study nine decoder configurations from 25.7M to 164.8M parameters on one RTX 3080 Laptop GPU. On an 81.1M decoder, energy-based selection saved 32.03% against a common fixed setting but only 1.11% against the largest feasible microbatch without checkpointing. Across six other shapes, increasing the microbatch from one to eight saved 31.02 percentage points more at length 128 than at 512 (paired 95% interval 28.09 to 33.96). A rule derived from these shapes saved 8.54% against fixed eight on two new models but used 3.28% more energy than fixed sixteen. Requiring feasibility across all training shapes had excluded useful configurations. In a follow-up on two models within 0.16% in parameter count, the deeper, narrower model executed 44--48% more kernels. Its relative energy penalty narrowed with larger microbatches. The length effect transferred more reliably than the schedule itself.
+
+Primary category: cs.PF (Performance)
+Comments: 12 pages, 19 figures, 10 tables. Measurements and code at https://github.com/Lestgotothehanriver/token-energy-lab
+Proposed license: arXiv.org perpetual, non-exclusive license. Author to confirm before submission.
