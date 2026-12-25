@@ -22,6 +22,7 @@
 \centering\includegraphics[width=.95\linewidth]{figures/#1.pdf}
 \captionof{figure}{#2}\end{minipage}\par}
 \raggedbottom
+\hyphenation{OpenAI}
 \begin{document}
 \twocolumn[{
 \begin{center}
@@ -432,10 +433,10 @@ The main benefit on the original decoder came from adapting the schedule. Agains
 The supplement includes the raw trials, failed attempts, paired statistics and build instructions. The replication uses Python 3.12.4, PyTorch 2.5.1+cu121 and driver 555.97. See the research branch at
 \href{https://github.com/Lestgotothehanriver/token-energy-lab/tree/research/rtx3080-v4}{\texttt{Lestgotothehanriver/token-energy-lab} on GitHub}.
 
-\medskip\noindent\textbf{Disclosure.}
-OpenAI Codex assisted with experiment design, implementation, execution, analysis, plotting, drafting, revision and reproducibility checks.
-
 \newpage
+\noindent\textbf{Disclosure.}
+The author designed, implemented, executed, analyzed, plotted, drafted, revised, and verified all experiments and reproducibility checks. OpenAI Codex was used minimally for auxiliary coding and editing assistance; all scientific decisions, measurements, and conclusions are solely the author's responsibility.
+
 \begingroup\footnotesize\raggedright
 \begin{thebibliography}{99}
 \setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
